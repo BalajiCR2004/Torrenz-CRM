@@ -1,0 +1,8 @@
+from django.urls import path, include
+from rest_framework.routers import DefaultRouter
+from .views import FaqViewSet
+
+router = DefaultRouter()
+router.register("", FaqViewSet, basename="faqs")
+
+urlpatterns = [path("", include(router.urls))]

@@ -1,0 +1,74 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: torrenz_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-torrenz_inbox}
+      POSTGRES_USER: ${POSTGRES_USER:-torrenz}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-torrenz_dev_pass}
+    ports:
+      - "5432:5432"
+    volumes:
+      - torrenz_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-torrenz} -d ${POSTGRES_DB:-torrenz_inbox}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: torrenz_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - torrenz_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build: .
+    container_name: torrenz_web
+    restart: unless-stopped
+    command: >
+      sh -c "python manage.py makemigrations accounts customers catalog orders faqs flows inbox ai_engine audit_logs &&
+             python manage.py migrate &&
+             python manage.py collectstatic --noinput &&
+             daphne -b 0.0.0.0 -p 8000 config.asgi:application"
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      POSTGRES_HOST: postgres
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  celery:
+    build: .
+    container_name: torrenz_celery
+    restart: unless-stopped
+    command: celery -A config worker -l info
+    env_file:
+      - .env
+    environment:
+      POSTGRES_HOST: postgres
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  torrenz_pg_data:
+  torrenz_redis_data:
