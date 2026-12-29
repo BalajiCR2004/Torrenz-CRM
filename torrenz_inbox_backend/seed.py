@@ -14,6 +14,19 @@ from apps.orders.models import Order, OrderItem
 
 
 def run():
+    # 0. Optional OWNER superuser from env (only created if missing; never resets password)
+    admin_email = os.getenv("SUPERUSER_EMAIL", "").strip().lower()
+    admin_password = os.getenv("SUPERUSER_PASSWORD", "")
+    admin_username = os.getenv("SUPERUSER_USERNAME", "").strip() or (admin_email.split("@")[0] if admin_email else "")
+    if admin_email and admin_password and not User.objects.filter(email__iexact=admin_email).exists():
+        User.objects.create_superuser(
+            username=admin_username,
+            email=admin_email,
+            password=admin_password,
+            role=User.Role.OWNER,
+        )
+        print(f"Seeded OWNER superuser: {admin_email}")
+
     # 1. Categories
     consoles, _ = Category.objects.get_or_create(
         name="PlayStation Consoles", defaults={"description": "PS5, PS5 Slim, PS5 Pro & PS4 consoles"}

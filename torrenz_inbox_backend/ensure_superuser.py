@@ -11,6 +11,7 @@ def main() -> None:
     email = os.getenv("SUPERUSER_EMAIL", "").strip().lower()
     password = os.getenv("SUPERUSER_PASSWORD", "")
     if not email or not password:
+        print("ensure_superuser: SUPERUSER_EMAIL or SUPERUSER_PASSWORD not set; skipping.")
         return
 
     username = os.getenv("SUPERUSER_USERNAME", "").strip() or email.split("@")[0]
