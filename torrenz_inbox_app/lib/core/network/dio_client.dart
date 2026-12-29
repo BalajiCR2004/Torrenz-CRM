@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/app_config.dart';
+import '../config/runtime_env_config.dart';
 import '../storage/token_storage.dart';
 
 final tokenStorageProvider = Provider<TokenStorage>((ref) => TokenStorage());
@@ -63,6 +64,12 @@ final dioProvider = Provider<Dio>((ref) {
         final token = await storage.getAccessToken();
         if (token != null && token.isNotEmpty) {
           options.headers['Authorization'] = 'Bearer $token';
+        }
+        // Attach encrypted device-local env values per request; never stored on backend.
+        await ref.read(runtimeEnvProvider.notifier).ensureLoaded();
+        final envHeaders = ref.read(runtimeEnvProvider).toHeaders();
+        if (envHeaders.isNotEmpty) {
+          options.headers.addAll(envHeaders);
         }
         handler.next(options);
       },

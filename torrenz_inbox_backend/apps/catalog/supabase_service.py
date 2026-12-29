@@ -1,9 +1,13 @@
 import httpx
-from django.conf import settings
+from config.runtime_env import get_runtime_env
+
+
+def _supabase_url() -> str:
+    return get_runtime_env("SUPABASE_URL").rstrip("/")
 
 
 def _headers() -> dict:
-    key = settings.SUPABASE_SERVICE_ROLE_KEY
+    key = get_runtime_env("SUPABASE_SERVICE_ROLE_KEY")
     return {
         "apikey": key,
         "Authorization": f"Bearer {key}",
@@ -12,13 +16,13 @@ def _headers() -> dict:
 
 
 def is_supabase_configured() -> bool:
-    return bool(settings.SUPABASE_URL and settings.SUPABASE_SERVICE_ROLE_KEY)
+    return bool(_supabase_url() and get_runtime_env("SUPABASE_SERVICE_ROLE_KEY"))
 
 
 def fetch_table(table: str, params: dict | None = None) -> list[dict]:
     if not is_supabase_configured():
         return []
-    url = f"{settings.SUPABASE_URL}/rest/v1/{table}"
+    url = f"{_supabase_url()}/rest/v1/{table}"
     r = httpx.get(url, headers=_headers(), params=params or {"select": "*"}, timeout=10.0)
     r.raise_for_status()
     return r.json()

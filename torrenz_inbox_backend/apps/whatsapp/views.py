@@ -1,5 +1,5 @@
-from django.conf import settings
 from django.http import HttpResponse
+from config.runtime_env import get_runtime_env
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -39,12 +39,15 @@ def _handle_incoming(phone: str, name: str, text: str, wa_message_id: str = ""):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def whatsapp_status_view(request):
-    configured = bool(settings.WHATSAPP_ACCESS_TOKEN and settings.WHATSAPP_PHONE_NUMBER_ID)
+    access_token = get_runtime_env("WHATSAPP_ACCESS_TOKEN")
+    phone_number_id = get_runtime_env("WHATSAPP_PHONE_NUMBER_ID")
+    verify_token = get_runtime_env("WHATSAPP_VERIFY_TOKEN", "torrenz_verify_token")
+    configured = bool(access_token and phone_number_id)
     return Response({
         "mode": "CLOUD_API" if configured else "SIMULATOR",
         "configured": configured,
-        "phone_number_id": settings.WHATSAPP_PHONE_NUMBER_ID or "Not configured",
-        "verify_token": settings.WHATSAPP_VERIFY_TOKEN,
+        "phone_number_id": phone_number_id or "Not configured",
+        "verify_token": verify_token,
     })
 
 
@@ -67,7 +70,7 @@ def whatsapp_webhook_view(request):
         mode = request.query_params.get("hub.mode")
         token = request.query_params.get("hub.verify_token")
         challenge = request.query_params.get("hub.challenge")
-        if mode == "subscribe" and token == settings.WHATSAPP_VERIFY_TOKEN:
+        if mode == "subscribe" and token == get_runtime_env("WHATSAPP_VERIFY_TOKEN", "torrenz_verify_token"):
             return HttpResponse(challenge, status=200)
         return HttpResponse("Forbidden", status=403)
 

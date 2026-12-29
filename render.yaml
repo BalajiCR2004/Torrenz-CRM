@@ -1,0 +1,72 @@
+services:
+  # Free Render Web Service running Django + Daphne (HTTP + WebSockets)
+  # Note: Render Free tier sleeps after 15 minutes of inactivity and wakes on the next request.
+  - type: web
+    name: torrenz-inbox-backend
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: torrenz_inbox_backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/monitoring/health/
+    envVars:
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings.prod
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      - key: ALLOWED_HOSTS
+        value: .onrender.com
+      # Run Celery tasks inline so no paid Background Worker service is needed
+      - key: CELERY_TASK_ALWAYS_EAGER
+        value: "true"
+      # Render Free Redis-compatible Key Value store (internal URL)
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: torrenz-inbox-redis
+          property: connectionString
+      # Supabase PostgreSQL (use Session Pooler on port 5432 for IPv4 support)
+      - key: POSTGRES_SSLMODE
+        value: require
+      - key: POSTGRES_DB
+        value: postgres
+      - key: POSTGRES_PORT
+        value: "5432"
+      - key: POSTGRES_HOST
+        sync: false
+      - key: POSTGRES_USER
+        sync: false
+      - key: POSTGRES_PASSWORD
+        sync: false
+      # Existing Supabase REST catalog integration
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      # AI Providers (set whichever you use)
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_MODEL
+        value: gpt-4o-mini
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      # WhatsApp Cloud API (leave empty for Simulator Mode)
+      - key: WHATSAPP_ACCESS_TOKEN
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false
+      - key: WHATSAPP_VERIFY_TOKEN
+        value: torrenz_verify_token
+      - key: WHATSAPP_APP_SECRET
+        sync: false
+
+  # Free Render Key Value (Redis) for Django Channels WebSockets & health checks
+  - type: keyvalue
+    name: torrenz-inbox-redis
+    plan: free
+    region: singapore
+    ipAllowList: []

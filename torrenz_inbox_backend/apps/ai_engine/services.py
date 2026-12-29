@@ -1,7 +1,7 @@
 import re
 import httpx
-from django.conf import settings
 from openai import OpenAI
+from config.runtime_env import get_runtime_env
 from apps.catalog.models import Product
 from apps.catalog.supabase_service import (
     get_supabase_offers,
@@ -83,8 +83,8 @@ def generate_grounded_reply(user_message: str) -> dict:
             "escalated": True,
         }
 
-    gemini_key = getattr(settings, "GEMINI_API_KEY", "")
-    api_key = settings.OPENAI_API_KEY
+    gemini_key = get_runtime_env("GEMINI_API_KEY")
+    api_key = get_runtime_env("OPENAI_API_KEY")
     if not gemini_key and api_key and not api_key.startswith("sk-"):
         gemini_key = api_key
 
@@ -95,7 +95,7 @@ def generate_grounded_reply(user_message: str) -> dict:
             f"Detected customer language: {lang}. Reply in the same language/style.\n\n"
             f"{context}"
         )
-        model_name = getattr(settings, "GEMINI_MODEL", "gemini-2.5-flash")
+        model_name = get_runtime_env("GEMINI_MODEL", "gemini-2.5-flash") or "gemini-2.5-flash"
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={gemini_key}"
         payload = {
             "system_instruction": {"parts": [{"text": system_msg}]},
@@ -141,8 +141,9 @@ def generate_grounded_reply(user_message: str) -> dict:
         f"{context}"
     )
 
+    openai_model = get_runtime_env("OPENAI_MODEL", config.model) or config.model
     resp = client.chat.completions.create(
-        model=config.model,
+        model=openai_model,
         temperature=config.temperature,
         messages=[
             {"role": "system", "content": system_msg},
@@ -154,7 +155,7 @@ def generate_grounded_reply(user_message: str) -> dict:
     escalated = "human" in reply_text.lower() or "staff" in reply_text.lower()
 
     AiUsageLog.objects.create(
-        model=config.model,
+        model=openai_model,
         detected_language=lang,
         prompt_tokens=usage.prompt_tokens if usage else 0,
         completion_tokens=usage.completion_tokens if usage else 0,
